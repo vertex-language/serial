@@ -6,6 +6,7 @@ import { Box } from "boxed"
 import { Cell, RefCell } from "cell"
 import { Reverse } from "cmp"
 import { HashMap, HashSet, SortedMap, SortedSet, Deque, PriorityQueue } from "collections"
+import { CString } from "ffi"
 import "fmt"
 import { BuildHasher, Hash } from "hash"
 import { PhantomData } from "marker"
@@ -17,14 +18,22 @@ import {
 } from "num"
 import { Bound, Range, RangeFrom, RangeInclusive, RangeTo } from "ops"
 import { Path } from "path"
+@cfg(feature = "rc")
+import { Rc, Weak } from "rc"
 import { FromStr, Str, fromUtf8 } from "str"
 import { Mutex, RwLock } from "sync"
+@cfg(feature = "rc")
+import { Arc } from "sync"
+import {
+    AtomicBool, AtomicInt8, AtomicInt16, AtomicInt32, AtomicInt64, AtomicInt,
+    AtomicUint8, AtomicUint16, AtomicUint32, AtomicUint64, AtomicUint
+} from "sync/atomic"
 import { Duration, Timestamp } from "time"
 import { Deserialize, Deserializer } from "serial"
 
-// `Deserialize` for the standard library's types. `Rc` and `Arc` aren't
-// here: as in Rust they need the `rc` feature, since values that were shared
-// when written come back as separate copies.
+// `Deserialize` for the standard library's types. `Rc`, `Arc` and `Weak` are
+// behind the `rc` feature, as in Rust, since values that were shared when
+// written come back as separate copies.
 
 /// How much room to make for `hint` elements. The hint may come straight
 /// from the input, so this never asks for more than 1 MiB.
@@ -580,6 +589,18 @@ implement<de: a, a> Deserialize<de> for &a [uint8] {
 
 implement<de, T: Deserialize<de>> Deserialize<de> for Box<T> {
     func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Box<T>, D.Error> { Ok(Box.new(T.deserialize(deserializer)?)) }
+}
+
+implement<de> Deserialize<de> for Box<Str> {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Box<Str>, D.Error> {
+        Ok(String.deserialize(deserializer)?.intoBoxedStr())
+    }
+}
+
+implement<de, T: Deserialize<de>> Deserialize<de> for Box<[T]> {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Box<[T]>, D.Error> {
+        Ok(Vec<T>.deserialize(deserializer)?.intoBoxedSlice())
+    }
 }
 
 /// Always owned, as in Rust.
@@ -1568,5 +1589,129 @@ implement<de> Deserialize<de> for SocketAddress {
             Either.First(v4) => Ok(SocketAddress.V4(v4))
             Either.Second(v6) => Ok(SocketAddress.V6(v6))
         }
+    }
+}
+
+struct CStringVisitor
+
+implement<de> Visitor<de> for CStringVisitor {
+    type Value = CString
+
+    func expecting(&self, formatter: &mut fmt.Formatter) -> fmt.Result {
+        formatter.writeStr("byte array")
+    }
+
+    func visitSeq<V: SeqAccess<de>>(self, var visitor: V) -> Result<CString, V.Error> {
+        var bytes: Vec<uint8> = Vec.withCapacity(cautious<uint8>(visitor.sizeHint()))
+        while let Some(b) = visitor.nextElement<uint8>()? {
+            bytes.push(b)
+        }
+        CString.new(bytes.asSlice()).mapErr(func(e) { Error.custom(e) })
+    }
+
+    func visitBytes<E: Error>(self, v: &[uint8]) -> Result<CString, E> {
+        CString.new(v).mapErr(func(e) { Error.custom(e) })
+    }
+
+    func visitByteBuf<E: Error>(self, v: Vec<uint8>) -> Result<CString, E> {
+        CString.new(v.asSlice()).mapErr(func(e) { Error.custom(e) })
+    }
+
+    func visitStr<E: Error>(self, v: &string) -> Result<CString, E> {
+        CString.new(v.asBytes()).mapErr(func(e) { Error.custom(e) })
+    }
+}
+
+implement<de> Deserialize<de> for CString {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<CString, D.Error> {
+        deserializer.deserializeByteBuf(CStringVisitor)
+    }
+}
+
+implement<de> Deserialize<de> for AtomicBool {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicBool, D.Error> {
+        Ok(AtomicBool.new(bool.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicInt8 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicInt8, D.Error> {
+        Ok(AtomicInt8.new(int8.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicInt16 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicInt16, D.Error> {
+        Ok(AtomicInt16.new(int16.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicInt32 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicInt32, D.Error> {
+        Ok(AtomicInt32.new(int32.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicInt64 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicInt64, D.Error> {
+        Ok(AtomicInt64.new(int64.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicInt {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicInt, D.Error> {
+        Ok(AtomicInt.new(int.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicUint8 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicUint8, D.Error> {
+        Ok(AtomicUint8.new(uint8.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicUint16 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicUint16, D.Error> {
+        Ok(AtomicUint16.new(uint16.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicUint32 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicUint32, D.Error> {
+        Ok(AtomicUint32.new(uint32.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicUint64 {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicUint64, D.Error> {
+        Ok(AtomicUint64.new(uint64.deserialize(deserializer)?))
+    }
+}
+
+implement<de> Deserialize<de> for AtomicUint {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<AtomicUint, D.Error> {
+        Ok(AtomicUint.new(uint.deserialize(deserializer)?))
+    }
+}
+
+@cfg(feature = "rc")
+implement<de, T: Deserialize<de>> Deserialize<de> for Rc<T> {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Rc<T>, D.Error> {
+        Ok(Rc.new(T.deserialize(deserializer)?))
+    }
+}
+
+@cfg(feature = "rc")
+implement<de, T: Deserialize<de>> Deserialize<de> for Arc<T> {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Arc<T>, D.Error> {
+        Ok(Arc.new(T.deserialize(deserializer)?))
+    }
+}
+
+@cfg(feature = "rc")
+implement<de, T: Deserialize<de>> Deserialize<de> for Weak<T> {
+    func deserialize<D: Deserializer<de>>(deserializer: D) -> Result<Weak<T>, D.Error> {
+        let _: Option<T> = Option<T>.deserialize(deserializer)?
+        Ok(Weak.new())
     }
 }

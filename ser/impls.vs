@@ -5,6 +5,7 @@ import { Box } from "boxed"
 import { Cell, RefCell } from "cell"
 import { Reverse } from "cmp"
 import { HashMap, HashSet, SortedMap, SortedSet, Deque, PriorityQueue } from "collections"
+import { CStr, CString } from "ffi"
 import "fmt"
 import { BuildHasher, Hash } from "hash"
 import { PhantomData } from "marker"
@@ -15,14 +16,22 @@ import {
 } from "num"
 import { Bound, Range, RangeFrom, RangeInclusive, RangeTo } from "ops"
 import { Path } from "path"
+@cfg(feature = "rc")
+import { Rc, Weak } from "rc"
 import { Str } from "str"
 import { Mutex, RwLock } from "sync"
+@cfg(feature = "rc")
+import { Arc } from "sync"
+import {
+    AtomicBool, AtomicInt8, AtomicInt16, AtomicInt32, AtomicInt64, AtomicInt,
+    AtomicUint8, AtomicUint16, AtomicUint32, AtomicUint64, AtomicUint, Ordering
+} from "sync/atomic"
 import { Duration, Timestamp } from "time"
 import { Serialize, Serializer } from "serial"
 
-// `Serialize` for the standard library's types. `Rc` and `Arc` aren't here:
-// as in Rust they need the `rc` feature, since a shared value is written
-// once for each reference to it.
+// `Serialize` for the standard library's types. `Rc`, `Arc` and `Weak` are
+// behind the `rc` feature, as in Rust, since a shared value is written once
+// for each reference to it.
 
 // ---------------------------------------------------------------------------
 // Numbers, booleans, text
@@ -701,5 +710,104 @@ implement Serialize for SocketAddress {
             SocketAddress.V4(a) => serializer.serializeNewtypeVariant("SocketAddr", 0, "V4", a)
             SocketAddress.V6(a) => serializer.serializeNewtypeVariant("SocketAddr", 1, "V6", a)
         }
+    }
+}
+
+implement Serialize for CStr {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        serializer.serializeBytes(self.toBytes())
+    }
+}
+
+implement Serialize for CString {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        serializer.serializeBytes(self.asBytes())
+    }
+}
+
+implement Serialize for AtomicBool {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicInt8 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicInt16 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicInt32 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicInt64 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicInt {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicUint8 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicUint16 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicUint32 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicUint64 {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+implement Serialize for AtomicUint {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.load(Ordering.Relaxed).serialize(serializer)
+    }
+}
+
+@cfg(feature = "rc")
+implement<T: ?Sized + Serialize> Serialize for Rc<T> {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        (**self).serialize(serializer)
+    }
+}
+
+@cfg(feature = "rc")
+implement<T: ?Sized + Serialize> Serialize for Arc<T> {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        (**self).serialize(serializer)
+    }
+}
+
+@cfg(feature = "rc")
+implement<T: Serialize> Serialize for Weak<T> {
+    func serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        self.upgrade().serialize(serializer)
     }
 }

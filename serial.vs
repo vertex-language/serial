@@ -22,6 +22,8 @@ import {
     SerializeMap, SerializeStruct, SerializeStructVariant
 } from "./ser"
 import { Error as DeError, Visitor } from "./de"
+@cfg(feature = "derive")
+public import { Serialize, Deserialize } from "serial_derive"
 
 /// A value that can be written in any format.
 ///

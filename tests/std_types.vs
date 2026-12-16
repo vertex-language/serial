@@ -5,13 +5,21 @@ import { Cow } from "borrow"
 import { Box } from "boxed"
 import { Cell, RefCell } from "cell"
 import { Deque, HashMap, HashSet, SortedMap, SortedSet } from "collections"
+import { CString } from "ffi"
 import { PhantomData } from "marker"
 import { IpAddress, Ipv4Address } from "net"
 import { NonZeroUint8, Wrapping } from "num"
 import { Bound, Range } from "ops"
+@cfg(feature = "rc")
+import { Rc, Weak } from "rc"
 import { Str } from "str"
 import { Mutex } from "sync"
+@cfg(feature = "rc")
+import { Arc } from "sync"
+import { AtomicBool, AtomicInt32, AtomicUint64, Ordering } from "sync/atomic"
 import { Duration, Timestamp } from "time"
+import { Deserialize } from "serial"
+import { Error as ValueError, I32Deserializer } from "serial/de/value"
 import { Token, assertTokens, assertSerTokens, assertDeTokens, assertDeTokensError, assertCompactSerTokens, assertCompactDeTokens } from "serial/test"
 
 @test
@@ -178,4 +186,37 @@ func wrappers() {
     assertDeTokensError<NonZeroUint8>(&[Token.U8(0)], "invalid value: integer `0`, expected a nonzero uint8")
     let p: PhantomData<int32> = PhantomData
     assertTokens(&p, &[Token.UnitStruct { name: "PhantomData" }])
+}
+
+@test
+func cStringsAndBoxedSlices() {
+    let cs = CString.fromStr("hello").unwrap()
+    assertSerTokens(cs.asCStr(), &[Token.Bytes(b"hello")])
+    assertTokens(&cs, &[Token.Bytes(b"hello")])
+    assertDeTokens(&cs, &[Token.Str("hello")])
+    let ab = CString.fromStr("ab").unwrap()
+    assertDeTokens(&ab, &[Token.Seq { len: Some(2) }, Token.U8(97), Token.U8(98), Token.SeqEnd])
+
+    let bs: Box<Str> = "boxed".toString().intoBoxedStr()
+    assertTokens(&bs, &[Token.Str("boxed")])
+    let bv: Box<[int32]> = vec[1 as int32, 2, 3].intoBoxedSlice()
+    assertTokens(&bv, &[Token.Seq { len: Some(3) }, Token.I32(1), Token.I32(2), Token.I32(3), Token.SeqEnd])
+}
+
+@test
+func atomics() {
+    assertSerTokens(&AtomicBool.new(true), &[Token.Bool(true)])
+    assertSerTokens(&AtomicInt32.new(-7), &[Token.I32(-7)])
+    assertSerTokens(&AtomicUint64.new(42), &[Token.U64(42)])
+    let a: AtomicInt32 = AtomicInt32.deserialize(I32Deserializer<ValueError>.new(99)).unwrap()
+    assertEq(a.load(Ordering.Relaxed), 99)
+}
+
+@cfg(feature = "rc")
+@test
+func rcAndArc() {
+    assertTokens(&Rc.new(12 as int32), &[Token.I32(12)])
+    assertTokens(&Arc.new("hi".toString()), &[Token.Str("hi")])
+    let w: Weak<int32> = Weak.new()
+    assertSerTokens(&w, &[Token.None])
 }
