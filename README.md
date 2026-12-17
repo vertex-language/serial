@@ -1,43 +1,28 @@
 # serial
 
-Format-agnostic serialization and deserialization for Vertex. Types implement `Serialize` and `Deserialize` once (by hand or with `@derive(Serialize, Deserialize)`), and any data format implements `Serializer` and `Deserializer` once to work with every type.
+Format-agnostic serialization and deserialization framework for [Vertex](https://github.com/vertex-language/vertex), with `@derive(Serialize, Deserialize)` support and pluggable wire formats.
 
 ## Installation
 
+Install [Vertex](https://github.com/vertex-language/vertex) if you haven't yet:
+
 ```bash
-vertex add serial
-# or with @derive(Serialize, Deserialize):
+# Linux and macOS
+curl -fsSL https://vertex-language.github.io/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://vertex-language.github.io/install.ps1 | iex
+```
+
+Then add `serial` to your module:
+
+```bash
 vertex add serial -F derive
 ```
 
-Or add `serial` to your `vs.mod`:
-
-```pkl
-deps {
-    serial { features { "derive" } }
-}
-```
-
-### Features
-
-- `std` *(default)* — implementations for `std` types (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, `Path`, `Duration`, `SystemTime`, `IpAddr`, `SocketAddr`, `CString`, `CStr`, atomics, boxed slices/strings, and I/O helpers).
-- `derive` — re-exports `@derive(Serialize, Deserialize)` and `@serial(...)` attributes from the nested `serial_derive` macro module.
-- `rc` — `Serialize` and `Deserialize` implementations for `Rc<T>` and `Arc<T>`.
-
-## Package Layout
-
-- `"serial"` — `Serialize`, `Deserialize`, `DeserializeOwned`, `Serializer`, `Deserializer`, and (with `derive`) `@derive(Serialize, Deserialize)`.
-- `"serial/ser"` — serializer traits (`Error`, `SerializeSeq`, `SerializeTuple`, `SerializeMap`, `SerializeStruct`, etc.).
-- `"serial/de"` — deserializer traits (`Error`, `Visitor`, `SeqAccess`, `MapAccess`, `EnumAccess`, `IgnoredAny`).
-- `"serial/de/value"` — deserializers over in-memory values.
-- `"serial/bytes"` — `Bytes` and `ByteBuf` wrappers for binary byte sequences.
-- `"serial/test"` — token-stream test helpers (`Token`, `assertTokens`, `assertSerTokens`, `assertDeTokens`).
-
-## Examples
-
-### Deriving `Serialize` and `Deserialize`
-
-Use `@derive(Serialize, Deserialize)` with `@serial(...)` attributes to control field naming, defaults, skipping, and enum tagging:
+## Usage
 
 ```vertex
 import { Serialize, Deserialize } from "serial"
@@ -54,6 +39,20 @@ struct ModelConfig {
     vocabPath: Option<string>
 }
 ```
+
+Or add `serial` manually in `vs.mod`:
+
+```pkl
+deps {
+    serial { features { "derive" } }
+}
+```
+
+### Features
+
+- `std` *(default)* — implementations for `std` types (`HashMap`, `HashSet`, `SortedMap`, `SortedSet`, `Path`, `Duration`, `SystemTime`, `IpAddr`, `SocketAddr`, `CString`, `CStr`, atomics, boxed slices/strings, and I/O helpers).
+- `derive` — re-exports `@derive(Serialize, Deserialize)` and `@serial(...)` attributes from `serial_derive`.
+- `rc` — `Serialize` and `Deserialize` implementations for `Rc<T>` and `Arc<T>`.
 
 ### Tagged and Untagged Enums
 
@@ -72,9 +71,9 @@ enum Event {
 }
 ```
 
-### Testing Custom Implementations with `serial/test`
+### Testing Implementations with `serial/test`
 
-Verify a type's serialization and deserialization directly against a sequence of data-model tokens without needing a concrete wire format:
+Verify a type's serialization and deserialization directly against data-model tokens without a concrete wire format:
 
 ```vertex
 import { Serialize, Deserialize } from "serial"
@@ -96,6 +95,21 @@ func pointRoundTrip() {
         Token.StructEnd,
     ])
 }
+```
+
+## Packages
+
+- `serial` — `Serialize`, `Deserialize`, `DeserializeOwned`, `Serializer`, `Deserializer`, and (with `derive`) `@derive(Serialize, Deserialize)`.
+- `serial/ser` — serializer traits (`Error`, `SerializeSeq`, `SerializeTuple`, `SerializeMap`, `SerializeStruct`, etc.).
+- `serial/de` — deserializer traits (`Error`, `Visitor`, `SeqAccess`, `MapAccess`, `EnumAccess`, `IgnoredAny`).
+- `serial/de/value` — deserializers over in-memory values.
+- `serial/bytes` — `Bytes` and `ByteBuf` wrappers for binary byte sequences.
+- `serial/test` — token-stream test helpers (`Token`, `assertTokens`, `assertSerTokens`, `assertDeTokens`).
+
+## Testing
+
+```bash
+vertex test
 ```
 
 ## License
