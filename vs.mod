@@ -1,9 +1,18 @@
-module serial
-version 1.0.0
-vertex 0.2
+name = "serial"
+version = "1.0.0"
+vertex = "0.2"
 
-feature std default
-feature derive = serial_derive
-feature rc
+deps {
+    serial_derive {
+        path = "./derive"
+        optional = true
+    }
+}
 
-require serial_derive path ./derive optional
+defaultFeatures { "std" }
+
+features {
+    std {}
+    derive { "serial_derive" }
+    rc {}
+}

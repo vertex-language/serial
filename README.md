@@ -4,22 +4,18 @@ Format-agnostic serialization and deserialization for Vertex. Types implement `S
 
 ## Installation
 
-Add `serial` to your `vs.mod`:
-
-```text
-require serial git https://github.com/vertex-language/serial
-```
-
-To enable `@derive(Serialize, Deserialize)`, turn on the `derive` feature:
-
-```text
-require serial git https://github.com/vertex-language/serial features derive
-```
-
-Or with the CLI:
-
 ```bash
-vertex add serial --git https://github.com/vertex-language/serial
+vertex add serial
+# or with @derive(Serialize, Deserialize):
+vertex add serial -F derive
+```
+
+Or add `serial` to your `vs.mod`:
+
+```pkl
+deps {
+    serial { features { "derive" } }
+}
 ```
 
 ### Features
